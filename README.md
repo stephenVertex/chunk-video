@@ -30,16 +30,33 @@ Uses Google Gemini AI to analyze extracted screenshots alongside transcript data
 
 This is useful for podcast editing where the visual layout changes between showing just the speaker and a split-screen with browser content.
 
-**Configuration:** Edit the script to set paths and parameters:
-- `IMAGE_DIR` - Directory containing extracted frames
-- `SRT_PATH` - Path to subtitle/transcript file
-- `OUTPUT_FILE` - Where to save analysis results
-- `START_HHMMSS` / `END_HHMMSS` - Time range to analyze
-- `INTERVAL_SEC` - Interval between frames (should match chunk-video interval)
-- `BATCH_SIZE_SEC` - How many seconds to process per API call
+**Usage:**
+```bash
+./analyze_screen_relevance.py \
+    --image-dir /path/to/images \
+    --srt /path/to/transcript.srt \
+    --prefix video_name \
+    --end 011800
+```
+
+**Options:**
+- `--image-dir, -d` - Directory containing extracted frame images (required)
+- `--srt, -s` - Path to SRT subtitle/transcript file (required)
+- `--prefix, -p` - Image filename prefix, e.g., `video_name` for `video_name_img_HHMMSS-HHMMSS.png` (required)
+- `--end` - End time in HHMMSS format (required)
+- `--output, -o` - Output file for analysis results (default: `screen_relevance_analysis.txt`)
+- `--start` - Start time in HHMMSS format (default: `000000`)
+- `--interval` - Interval in seconds between frames (default: `5`)
+- `--batch-size` - Batch size in seconds for API calls (default: `120`)
+- `--model` - Gemini model ID to use (default: `gemini-2.5-flash`)
+- `--api-key-env` - Environment variable name for Google API key (default: `GOOGLE_API_KEY_AICOE`)
 
 **Requirements:**
-- `GOOGLE_API_KEY_AICOE` environment variable must be set
+- `GOOGLE_API_KEY_AICOE` environment variable must be set (or use `--api-key-env` to specify a different env var)
+
+### Example Wrapper Scripts
+
+- `analyze-dan-moore.sh` - Wrapper script with pre-configured paths for Dan Moore AIFS episode analysis
 
 ## Installation
 
