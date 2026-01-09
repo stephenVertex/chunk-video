@@ -1,0 +1,131 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.13"
+# dependencies = []
+# ///
+
+"""
+chunk-video: Extract screenshots from a video at regular intervals.
+
+Usage:
+    chunk-video --file video.mp4 --interval=5
+
+Produces:
+    output/{video}/{video}_img_{hhmmss-start}-{hhmmss-end}.png
+"""
+
+import argparse
+import subprocess
+import sys
+from pathlib import Path
+
+
+def get_video_duration(video_path: Path) -> float:
+    """Get video duration in seconds using ffprobe."""
+    cmd = [
+        "ffprobe",
+        "-v", "error",
+        "-show_entries", "format=duration",
+        "-of", "default=noprint_wrappers=1:nokey=1",
+        str(video_path)
+    ]
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    if result.returncode != 0:
+        print(f"Error getting video duration: {result.stderr}", file=sys.stderr)
+        sys.exit(1)
+    return float(result.stdout.strip())
+
+
+def seconds_to_hhmmss(seconds: float) -> str:
+    """Convert seconds to HHMMSS format."""
+    hours = int(seconds // 3600)
+    minutes = int((seconds % 3600) // 60)
+    secs = int(seconds % 60)
+    return f"{hours:02d}{minutes:02d}{secs:02d}"
+
+
+def extract_frame(video_path: Path, timestamp: float, output_path: Path) -> bool:
+    """Extract a single frame from video at given timestamp."""
+    cmd = [
+        "ffmpeg",
+        "-y",
+        "-ss", str(timestamp),
+        "-i", str(video_path),
+        "-vframes", "1",
+        "-q:v", "2",
+        str(output_path)
+    ]
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    return result.returncode == 0
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Extract screenshots from a video at regular intervals"
+    )
+    parser.add_argument(
+        "--file", "-f",
+        required=True,
+        help="Input video file"
+    )
+    parser.add_argument(
+        "--interval", "-i",
+        type=float,
+        required=True,
+        help="Interval in seconds between screenshots"
+    )
+    parser.add_argument(
+        "--output-dir", "-o",
+        default="output",
+        help="Base output directory (default: output)"
+    )
+
+    args = parser.parse_args()
+
+    video_path = Path(args.file)
+    if not video_path.exists():
+        print(f"Error: Video file not found: {video_path}", file=sys.stderr)
+        sys.exit(1)
+
+    # Get video duration
+    duration = get_video_duration(video_path)
+    print(f"Video duration: {duration:.2f} seconds")
+
+    # Create output directory
+    video_name = video_path.stem
+    output_dir = Path(args.output_dir) / video_name
+    output_dir.mkdir(parents=True, exist_ok=True)
+    print(f"Output directory: {output_dir}")
+
+    # Extract frames at each interval
+    interval = args.interval
+    current_time = 0.0
+    frame_count = 0
+
+    while current_time < duration:
+        start_time = current_time
+        end_time = min(current_time + interval, duration)
+
+        # Take screenshot at the middle of the interval
+        screenshot_time = (start_time + end_time) / 2
+
+        start_str = seconds_to_hhmmss(start_time)
+        end_str = seconds_to_hhmmss(end_time)
+
+        output_filename = f"{video_name}_img_{start_str}-{end_str}.png"
+        output_path = output_dir / output_filename
+
+        print(f"Extracting frame at {screenshot_time:.2f}s -> {output_filename}")
+
+        if extract_frame(video_path, screenshot_time, output_path):
+            frame_count += 1
+        else:
+            print(f"  Warning: Failed to extract frame at {screenshot_time:.2f}s")
+
+        current_time += interval
+
+    print(f"\nDone! Extracted {frame_count} frames to {output_dir}")
+
+
+if __name__ == "__main__":
+    main()
